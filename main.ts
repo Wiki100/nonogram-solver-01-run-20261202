@@ -16,8 +16,11 @@ const FILLED = 2;
 // Deterministic work budgets (node = one DFS call, i.e. one propagation run).
 // A puzzle that exhausts its budget is answered with its partial grid (unknowns
 // written as '.'), which is format-valid but scores 0 for that puzzle.
-const PER_PUZZLE_NODE_BUDGET = 200000;
-const GLOBAL_NODE_BUDGET = 1000000;
+// Budgets are sized so the whole 10-puzzle set finishes well inside the 60 s
+// wall even on a slower grader: a propagation run costs ~2-5 ms on the large
+// puzzles, so 400 nodes/puzzle and 2400 nodes/set cap the search at ~12 s.
+const PER_PUZZLE_NODE_BUDGET = 400;
+const GLOBAL_NODE_BUDGET = 2400;
 
 /**
  * Solve one line exactly.
@@ -153,15 +156,27 @@ function solveLine(clues, known, cap) {
 
 /**
  * Propagate rows and columns to a fixed point.
- * Returns 'solved' | 'stuck' | 'contradiction'. Mutates grid in place.
+ * seedRows/seedCols list the lines to start dirty; pass null for "all lines"
+ * (the first call on a fresh grid). A DFS child grid differs from its parent
+ * by one cell, so only that cell's row and column need seeding — every other
+ * line is already at a fixed point. Returns 'solved' | 'stuck' | 'contradiction'.
+ * Mutates grid in place.
  */
-function propagate(grid, W, H, rowClues, colClues) {
-  const rowDirty = new Uint8Array(H).fill(1);
-  const colDirty = new Uint8Array(W).fill(1);
+function propagate(grid, W, H, rowClues, colClues, seedRows, seedCols) {
+  const rowDirty = new Uint8Array(H);
+  const colDirty = new Uint8Array(W);
   // Simple queue of [isRow, index]; duplicates are harmless.
   const queue = [];
-  for (let r = 0; r < H; r++) queue.push([1, r]);
-  for (let c = 0; c < W; c++) queue.push([0, c]);
+  if (seedRows === null) {
+    for (let r = 0; r < H; r++) { rowDirty[r] = 1; queue.push([1, r]); }
+  } else {
+    for (const r of seedRows) { rowDirty[r] = 1; queue.push([1, r]); }
+  }
+  if (seedCols === null) {
+    for (let c = 0; c < W; c++) { colDirty[c] = 1; queue.push([0, c]); }
+  } else {
+    for (const c of seedCols) { colDirty[c] = 1; queue.push([0, c]); }
+  }
   let head = 0;
   const lineBuf = new Int8Array(Math.max(W, H));
 
@@ -220,12 +235,18 @@ function unknownCounts(grid, W, H) {
 
 let totalNodes = 0;
 
-/** Full nested DFS. Returns a solved grid (Int8Array) or null (contradiction / budget). */
-function dfs(grid, W, H, rowClues, colClues, nodeBudget) {
+/** Full nested DFS. Returns a solved grid (Int8Array) or null (contradiction / budget).
+ * seedR/seedC are the row/column of the single cell the parent just set
+ * (-1 for the root call, where the whole grid is fresh). */
+function dfs(grid, W, H, rowClues, colClues, nodeBudget, seedR, seedC) {
   totalNodes++;
   if (totalNodes > GLOBAL_NODE_BUDGET) return null;
   if (totalNodes > nodeBudget) return null;
-  const status = propagate(grid, W, H, rowClues, colClues);
+  const status = propagate(
+    grid, W, H, rowClues, colClues,
+    seedR < 0 ? null : [seedR],
+    seedC < 0 ? null : [seedC],
+  );
   if (status === 'contradiction') return null;
   if (status === 'solved') return grid;
 
@@ -250,7 +271,7 @@ function dfs(grid, W, H, rowClues, colClues, nodeBudget) {
   for (const val of [FILLED, EMPTY]) {
     const next = grid.slice();
     next[bestIdx] = val;
-    const solved = dfs(next, W, H, rowClues, colClues, nodeBudget);
+    const solved = dfs(next, W, H, rowClues, colClues, nodeBudget, Math.floor(bestIdx / W), bestIdx % W);
     if (solved) return solved;
     if (totalNodes > GLOBAL_NODE_BUDGET || totalNodes > nodeBudget) return null;
   }
@@ -296,7 +317,7 @@ function main() {
     );
     const grid = new Int8Array(W * H); // all UNKNOWN
     const startNodes = totalNodes;
-    const solved = dfs(grid, W, H, rowClues, colClues, startNodes + PER_PUZZLE_NODE_BUDGET);
+    const solved = dfs(grid, W, H, rowClues, colClues, startNodes + PER_PUZZLE_NODE_BUDGET, -1, -1);
     const out = solved ?? grid;
     mkdirSync(join(O, id), { recursive: true });
     writeFileSync(join(O, id, 'solution.txt'), gridText(out, W, H));
