@@ -17,10 +17,12 @@ const FILLED = 2;
 // A puzzle that exhausts its budget is answered with its partial grid (unknowns
 // written as '.'), which is format-valid but scores 0 for that puzzle.
 // Budgets are sized so the whole 10-puzzle set finishes well inside the 60 s
-// wall even on a slower grader: a propagation run costs ~2-5 ms on the large
-// puzzles, so 400 nodes/puzzle and 2400 nodes/set cap the search at ~12 s.
-const PER_PUZZLE_NODE_BUDGET = 400;
-const GLOBAL_NODE_BUDGET = 2400;
+// wall even on a slower grader: a propagation run costs ~0.4-0.9 ms on the large
+// puzzles, so 1500 nodes/puzzle and 7500 nodes/set cap the search at ~7 s here
+// (~20 s on a 3x slower machine). The large practice puzzles do not solve
+// even in 60,000 nodes, so a bigger budget would only burn wall time.
+const PER_PUZZLE_NODE_BUDGET = 1500;
+const GLOBAL_NODE_BUDGET = 7500;
 
 /**
  * Solve one line exactly.

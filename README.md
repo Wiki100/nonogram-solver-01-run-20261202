@@ -38,18 +38,19 @@ search cannot finish is answered with its partial grid (unknowns as `.`).
 | i003 | 30×24 | solved |
 | i004 | 26×21 | solved |
 | i005 | 44×43 | partial (search budget) |
-| i006 | 49×40 | partial (search budget) |
+| i006 | 49×40 | solved |
 | i007 | 61×66 | partial (search budget) |
 | i008 | 60×67 | partial (search budget) |
 | i009 | 65×69 | partial (search budget) |
 | i010 | 65×68 | partial (search budget) |
 
-The four smaller puzzles are solved in a few search nodes each (milliseconds).
-The larger ones are random planted grids at ~50% density where exact line
+The smaller puzzles are solved in a few search nodes each (milliseconds);
+i006 (49×40) is solved within the 400-node search budget. The remaining
+large ones are random planted grids at ~50% density where exact line
 solving leaves almost every cell undetermined, so a complete exact search
 does not finish inside the wall budget; the solver answers them with its
-partial grid instead of risking the run. Practice score: **400,000**
-(4/10 instances, 1,000,000 each), above the house baseline's 200,000.
+partial grid instead of risking the run. Practice score: **500,000**
+(5/10 instances, 1,000,000 each), above the house baseline's 200,000.
 
 ## Run it
 
